@@ -2,6 +2,11 @@ services:
     microsoft-rewards-script:
         build:
             context: .
+            args:
+                BASE_IMAGE: ${BASE_IMAGE:-docker.m.daocloud.io/library/node:24-bookworm-slim}
+                APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
+                NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+                PLAYWRIGHT_DOWNLOAD_HOST: ${PLAYWRIGHT_DOWNLOAD_HOST:-https://cdn.npmmirror.com/binaries/playwright}
         image: microsoft-rewards-script:local
         container_name: microsoft-rewards-script
         restart: unless-stopped

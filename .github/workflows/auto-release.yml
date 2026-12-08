@@ -173,6 +173,11 @@ jobs:
                   push: true
                   platforms: linux/amd64,linux/arm64
                   tags: ${{ needs.prepare.outputs.image }}:${{ needs.prepare.outputs.version }}
+                  build-args: |
+                      BASE_IMAGE=node:24-bookworm-slim
+                      APT_MIRROR=
+                      NPM_REGISTRY=
+                      PLAYWRIGHT_DOWNLOAD_HOST=
                   cache-from: type=gha,version=2,scope=release-v${{ needs.prepare.outputs.major }}
                   cache-to: type=gha,version=2,scope=release-v${{ needs.prepare.outputs.major }},mode=max
                   labels: |
