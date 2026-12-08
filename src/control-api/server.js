@@ -46,7 +46,7 @@ Usage:
 
 Options:
   --host        Listen address. Defaults to API_HOST or 127.0.0.1.
-  --port        Listen port from 1 to 65535. Defaults to API_PORT or 3010.
+  --port        Listen port from 1 to 65535. Defaults to API_PORT or 3020.
   --token       One-time API token. API_TOKEN from .env takes precedence.
   --write       Enable config, schedule, and account writes from Web UI/API.
   --help        Show this help.
@@ -54,8 +54,8 @@ Options:
 Examples:
   npm run api
   npm run api -- --write
-  npm run api -- --port 3010
-  npm run api -- --host 0.0.0.0 --port 3010 --token "YOUR_API_TOKEN" --write
+  npm run api -- --port 3020
+  npm run api -- --host 0.0.0.0 --port 3020 --token "YOUR_API_TOKEN" --write
 `)
 }
 
@@ -104,8 +104,8 @@ try {
 const HOST = envStr('API_HOST') ?? (typeof cliArgs.host === 'string' ? cliArgs.host : '127.0.0.1')
 const PORT =
     cliArgs.port !== undefined
-        ? integerSetting('--port', cliArgs.port, 3010, { max: 65535 })
-        : integerSetting('API_PORT', envStr('API_PORT'), 3010, { max: 65535 })
+        ? integerSetting('--port', cliArgs.port, 3020, { max: 65535 })
+        : integerSetting('API_PORT', envStr('API_PORT'), 3020, { max: 65535 })
 const TOKEN = envStr('API_TOKEN') ?? (typeof cliArgs.token === 'string' ? cliArgs.token : undefined)
 if (!TOKEN && !['127.0.0.1', 'localhost', '::1'].includes(HOST)) {
     failUsage('API_TOKEN is required when listening on a non-loopback address.')

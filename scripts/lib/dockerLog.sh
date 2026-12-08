@@ -8,7 +8,7 @@ _docker_log_post() {
     DOCKER_LOG_LINE="$line" node --input-type=commonjs >/dev/null 2>&1 <<'NODE'
 const http = require('node:http')
 const line = process.env.DOCKER_LOG_LINE
-const port = Number(process.env.API_PORT || 3010)
+const port = Number(process.env.API_PORT || 3020)
 if (!line || !Number.isInteger(port) || port < 1 || port > 65535) process.exit(0)
 const payload = JSON.stringify({ line })
 const headers = { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }

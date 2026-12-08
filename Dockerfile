@@ -97,7 +97,7 @@ COPY --chmod=755 scripts/docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh ./scripts/docker/run_daily.sh ./scripts/docker/healthcheck.sh /etc/cron.d/microsoft-rewards-cron.template \
     && chmod 755 /usr/local/bin/entrypoint.sh ./scripts/docker/run_daily.sh ./scripts/docker/healthcheck.sh
 
-EXPOSE 3010
+EXPOSE 3020
 
 HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --retries=3 \
     CMD ["scripts/docker/healthcheck.sh"]

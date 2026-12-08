@@ -182,7 +182,7 @@ build_images() {
 print_access_info() {
     local api_port_val env_token token_file auto_token
     api_port_val=$(grep -E '^[[:space:]]*API_PORT=' "$PROJECT_ROOT/.env" | tail -n1 | cut -d= -f2- | tr -d "\"'[:space:]" || true)
-    api_port_val="${api_port_val:-3010}"
+    api_port_val="${api_port_val:-3020}"
 
     env_token=$(grep -E '^[[:space:]]*API_TOKEN=' "$PROJECT_ROOT/.env" | tail -n1 | cut -d= -f2- | tr -d "\"'[:space:]" || true)
     token_file="$PROJECT_ROOT/config/.api_token"

@@ -29,7 +29,7 @@ Add the token to `.env`:
 ```dotenv
 API_TOKEN=replace-with-generated-token
 API_HOST=127.0.0.1
-API_PORT=3010
+API_PORT=3020
 ```
 
 Start the server:
@@ -58,15 +58,15 @@ environment:
     # API_ALLOW_CONFIG_WRITE: 'true'
     # API_ALLOW_SCHEDULE_WRITE: 'true'
 ports:
-    - '127.0.0.1:3010:3010'
+    - '127.0.0.1:3020:3020'
 ```
 
 ```bash
 docker compose up -d --build
 ```
 
-- Host dashboard URL: `http://127.0.0.1:3010`.
-- Dashboard backend in the same Compose network: `http://microsoft-rewards-script:3010`.
+- Host dashboard URL: `http://127.0.0.1:3020`.
+- Dashboard backend in the same Compose network: `http://microsoft-rewards-script:3020`.
 - Configure the same token in the dashboard.
 - Docker listens on `0.0.0.0` inside the container; the mapping above exposes host loopback.
 - Keep Compose `stop_grace_period` longer than the configured API stop timeout.
@@ -93,7 +93,7 @@ Set server options in `.env` or Compose and restart/recreate the server.
 | Variable                   | Default                                           | Purpose                                                         |
 | -------------------------- | ------------------------------------------------- | --------------------------------------------------------------- |
 | `API_HOST`                 | Local `127.0.0.1`; Docker `0.0.0.0`               | Listen address.                                                 |
-| `API_PORT`                 | `3010`                                            | Listen port, `1–65535`.                                         |
+| `API_PORT`                 | `3020`                                            | Listen port, `1–65535`.                                         |
 | `API_TOKEN`                | Unset                                             | Shared token.                                                   |
 | `API_CORS_ORIGIN`          | `*` with token; otherwise `http://localhost:3000` | Allowed browser origin.                                         |
 | `API_LOG_BUFFER`           | `2000`                                            | Retained log entries.                                           |
@@ -116,7 +116,7 @@ Set server options in `.env` or Compose and restart/recreate the server.
 Bash, Git Bash or WSL:
 
 ```bash
-API_URL='http://127.0.0.1:3010'
+API_URL='http://127.0.0.1:3020'
 API_TOKEN='replace-with-your-api-token'
 
 curl "$API_URL/health" -H "Authorization: Bearer $API_TOKEN"
@@ -127,7 +127,7 @@ curl "$API_URL/status" -H "Authorization: Bearer $API_TOKEN"
 PowerShell:
 
 ```powershell
-$api = 'http://127.0.0.1:3010'
+$api = 'http://127.0.0.1:3020'
 $headers = @{ Authorization = 'Bearer replace-with-your-api-token' }
 Invoke-RestMethod "$api/health" -Headers $headers
 Invoke-RestMethod "$api/start" -Method Post -Headers $headers -ContentType 'application/json' -Body '{}'

@@ -124,7 +124,7 @@ service_pids+=("$cron_pid")
 docker_log entrypoint info "[entrypoint] Scheduler started (TZ=$TZ)"
 
 if [ "${API_MODE:-false}" = "true" ]; then
-    docker_log entrypoint info "[entrypoint] Starting Control API on ${API_HOST}:${API_PORT:-3010}"
+    docker_log entrypoint info "[entrypoint] Starting Control API on ${API_HOST}:${API_PORT:-3020}"
     node dist/control-api/server.js &
     service_pids+=("$!")
     docker_log_flush

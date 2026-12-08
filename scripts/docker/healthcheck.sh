@@ -8,7 +8,7 @@ pgrep -x cron >/dev/null 2>&1
 node --input-type=module <<'NODE'
 import http from 'node:http'
 
-const port = Number(process.env.API_PORT || 3010)
+const port = Number(process.env.API_PORT || 3020)
 const token = process.env.API_TOKEN || ''
 const headers = token ? { Authorization: `Bearer ${token}` } : {}
 

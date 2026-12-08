@@ -104,7 +104,7 @@ if (Test-Path $TokenFile) {
         Write-Host "[deploy] Web UI 访问令牌 (config/.api_token): $AutoToken"
     }
 }
-Write-Host '[deploy] Web UI 地址: http://127.0.0.1:3010/ui'
+Write-Host '[deploy] Web UI 地址: http://127.0.0.1:3020/ui'
 
 if ($Logs) {
     docker compose logs -f

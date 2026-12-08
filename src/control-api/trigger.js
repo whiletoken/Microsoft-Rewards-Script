@@ -11,7 +11,7 @@ import { readSchedule } from './scheduleStore.js'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const projectRoot = getProjectRoot(__dirname)
 
-const configuredPort = process.env.API_PORT === undefined ? 3010 : Number(process.env.API_PORT)
+const configuredPort = process.env.API_PORT === undefined ? 3020 : Number(process.env.API_PORT)
 if (!Number.isSafeInteger(configuredPort) || configuredPort < 1 || configuredPort > 65535) {
     log('error', 'API_PORT must be an integer between 1 and 65535.')
     process.exit(1)

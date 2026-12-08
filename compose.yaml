@@ -33,7 +33,7 @@ services:
             #STUCK_PROCESS_TIMEOUT_HOURS: "8"
 
             # ── Control API & Web UI server ─────────────────────────
-            # API_MODE starts the Control API & Web UI (http://<server>:3010/ui).
+            # API_MODE starts the Control API & Web UI (http://<server>:3020/ui).
             API_MODE: 'true'
             # Set API_TOKEN in .env; if omitted, entrypoint generates one in ./config/.api_token.
             API_TOKEN: '${API_TOKEN:-}'
@@ -62,9 +62,9 @@ services:
             #... add additional configuration overrides as needed
 
         # ── Web UI & Control API port mapping ─────────────────────
-        # Use '127.0.0.1:3010:3010' if placing behind Nginx/Caddy HTTPS reverse proxy.
+        # Use '127.0.0.1:3020:3020' if placing behind Nginx/Caddy HTTPS reverse proxy.
         ports:
-            - '3010:3010'
+            - '3020:3020'
 
         healthcheck:
             test: ['CMD-SHELL', 'scripts/docker/healthcheck.sh']
