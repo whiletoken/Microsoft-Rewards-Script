@@ -15,6 +15,7 @@
         "ts-start": "ts-node ./src/index.ts",
         "dev": "ts-node ./src/index.ts -dev",
         "api": "node ./dist/control-api/server.js",
+        "web": "node ./dist/control-api/server.js --write",
         "dev:api": "npm run build && node ./dist/control-api/server.js",
         "kill-chrome-win": "node ./scripts/main/killBrowser.js",
         "create-docker": "docker build -t microsoft-rewards-script-docker .",

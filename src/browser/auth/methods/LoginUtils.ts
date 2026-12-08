@@ -1,4 +1,6 @@
 import type { Page } from 'patchright'
+import cluster from 'node:cluster'
+import { randomUUID } from 'node:crypto'
 import readline from 'node:readline'
 
 export interface PromptOptions {
@@ -8,45 +10,84 @@ export interface PromptOptions {
     transform?: (input: string) => string
 }
 
+function isIpcPromptAvailable(): boolean {
+    return cluster.isPrimary && typeof process.send === 'function' && process.env.REWARDS_CONTROL_EVENTS === '1'
+}
+
 export function canPromptForInput(): boolean {
-    return process.stdin.isTTY === true
+    return process.stdin.isTTY === true || isIpcPromptAvailable()
 }
 
 export function promptInput(options: PromptOptions): Promise<string | null> {
-    if (!canPromptForInput()) return Promise.resolve(null)
+    if (process.stdin.isTTY === true) {
+        const { question, timeoutSeconds = 60, validate, transform } = options
 
-    const { question, timeoutSeconds = 60, validate, transform } = options
+        return new Promise(resolve => {
+            const rl = readline.createInterface({
+                input: process.stdin,
+                output: process.stdout
+            })
 
-    return new Promise(resolve => {
-        const rl = readline.createInterface({
-            input: process.stdin,
-            output: process.stdout
-        })
+            let resolved = false
 
-        let resolved = false
-
-        const cleanup = (result: string | null) => {
-            if (resolved) return
-            resolved = true
-            clearTimeout(timer)
-            rl.close()
-            resolve(result)
-        }
-
-        const timer = setTimeout(() => cleanup(null), timeoutSeconds * 1000)
-
-        rl.question(question, answer => {
-            let value = answer.trim()
-            if (transform) value = transform(value)
-
-            if (validate && !validate(value)) {
-                cleanup(null)
-                return
+            const cleanup = (result: string | null) => {
+                if (resolved) return
+                resolved = true
+                clearTimeout(timer)
+                rl.close()
+                resolve(result)
             }
 
-            cleanup(value)
+            const timer = setTimeout(() => cleanup(null), timeoutSeconds * 1000)
+
+            rl.question(question, answer => {
+                let value = answer.trim()
+                if (transform) value = transform(value)
+
+                if (validate && !validate(value)) {
+                    cleanup(null)
+                    return
+                }
+
+                cleanup(value)
+            })
         })
-    })
+    }
+
+    if (isIpcPromptAvailable()) {
+        const { question, timeoutSeconds = 60, validate, transform } = options
+        const id = randomUUID()
+        return new Promise(resolve => {
+            let resolved = false
+
+            const cleanup = (result: string | null) => {
+                if (resolved) return
+                resolved = true
+                clearTimeout(timer)
+                process.off('message', onMessage)
+                resolve(result)
+            }
+
+            const onMessage = (message: unknown) => {
+                if (!message || typeof message !== 'object' || !('__promptResponse' in message)) return
+                const payload = (message as { __promptResponse?: { id?: string; value?: unknown } }).__promptResponse
+                if (!payload || payload.id !== id) return
+                let value = typeof payload.value === 'string' ? payload.value.trim() : ''
+                if (transform) value = transform(value)
+                if (validate && !validate(value)) {
+                    cleanup(null)
+                    return
+                }
+                cleanup(value)
+            }
+
+            const timer = setTimeout(() => cleanup(null), timeoutSeconds * 1000)
+            process.on('message', onMessage)
+            process.send!({ __prompt: { id, question, timeoutSeconds } })
+        })
+    }
+
+    return Promise.resolve(null)
 }
 
 export async function getSubtitleMessage(page: Page): Promise<string | null> {

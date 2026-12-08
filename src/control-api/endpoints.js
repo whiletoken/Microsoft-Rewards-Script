@@ -1,5 +1,6 @@
 export const API_ENDPOINTS = [
     'GET /',
+    'GET /ui',
     'GET /health',
     'GET /status',
     'GET /plan',
@@ -8,6 +9,9 @@ export const API_ENDPOINTS = [
     'GET /errors',
     'GET /history',
     'GET /accounts',
+    'POST /accounts',
+    'PUT /accounts/:index',
+    'DELETE /accounts/:index',
     'GET /events',
     'POST /docker-log',
     'GET /config',
@@ -20,11 +24,13 @@ export const API_ENDPOINTS = [
     'PATCH /schedule',
     'GET /sessions',
     'POST /sessions/regenerate',
+    'POST /sessions/import',
     'DELETE /sessions/:email',
     'GET /diagnostics',
     'GET /diagnostics/:name/:file',
     'POST /start',
     'POST /stop',
     'POST /restart',
+    'POST /input',
     'POST /shutdown'
 ]

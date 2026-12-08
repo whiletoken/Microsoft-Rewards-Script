@@ -1,5 +1,11 @@
 import { requestError } from './http.js'
-import { accountIndexesFromEnv, envStrFrom, normalizeGeoLocale, normalizeLanguageCode } from '../../scripts/lib/env.js'
+import {
+    accountIndexesFromEnv,
+    envBool,
+    envStrFrom,
+    normalizeGeoLocale,
+    normalizeLanguageCode
+} from '../../scripts/lib/env.js'
 import { normalizeAccountLevel } from '../rewards/shared/parsers/NormalizeRewards.js'
 
 function sanitizeProxyUrl(value) {
@@ -27,10 +33,16 @@ export function loadAccounts(sourceEnv = process.env) {
             emailKey: email, // internal history join key; removed before returning the response
             geoLocale: normalizeGeoLocale(envStrFrom(sourceEnv, `ACCOUNT_${i}_GEO_LOCALE`) ?? 'auto'),
             langCode: normalizeLanguageCode(envStrFrom(sourceEnv, `ACCOUNT_${i}_LANG_CODE`) ?? 'en'),
+            hasPassword: Boolean(envStrFrom(sourceEnv, `ACCOUNT_${i}_PASSWORD`)),
             hasRecoveryEmail: Boolean(envStrFrom(sourceEnv, `ACCOUNT_${i}_RECOVERY_EMAIL`)),
             hasTotp: Boolean(envStrFrom(sourceEnv, `ACCOUNT_${i}_TOTP_SECRET`)),
+            saveFingerprint: {
+                mobile: envBool(`ACCOUNT_${i}_SAVE_FINGERPRINT_MOBILE`, true, sourceEnv),
+                desktop: envBool(`ACCOUNT_${i}_SAVE_FINGERPRINT_DESKTOP`, true, sourceEnv)
+            },
             proxy: proxyUrl
                 ? {
+                      proxyHttp: envBool(`ACCOUNT_${i}_PROXY_HTTP`, false, sourceEnv),
                       url: sanitizeProxyUrl(proxyUrl),
                       port: envStrFrom(sourceEnv, `ACCOUNT_${i}_PROXY_PORT`) ?? null,
                       hasCredentials: Boolean(

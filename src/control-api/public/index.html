@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="color-scheme" content="light dark" />
+        <title>Microsoft Rewards 控制台</title>
+        <link rel="stylesheet" href="/ui/styles.css" />
+    </head>
+    <body>
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="brand">
+                    <span class="brand-mark" aria-hidden="true">MR</span>
+                    <div>
+                        <p class="brand-title">Microsoft Rewards 控制台</p>
+                        <p class="brand-subtitle" id="server-meta">正在连接控制服务…</p>
+                    </div>
+                </div>
+                <div class="topbar-actions">
+                    <span class="status-badge" id="global-state-badge" data-state="idle">空闲</span>
+                    <span class="sse-badge" id="sse-badge" data-connected="false">SSE 未连接</span>
+                    <button type="button" class="btn btn-primary" id="btn-start-run">立即签到</button>
+                    <button type="button" class="btn btn-danger" id="btn-stop-run" hidden>停止任务</button>
+                    <button type="button" class="btn btn-ghost" id="btn-token-modal">API 密钥</button>
+                </div>
+            </div>
+            <nav class="tab-bar" aria-label="主导航">
+                <button type="button" class="tab-btn" data-tab="overview" aria-pressed="true">总览与日志</button>
+                <button type="button" class="tab-btn" data-tab="accounts" aria-pressed="false">账号与登录</button>
+                <button type="button" class="tab-btn" data-tab="schedule" aria-pressed="false">定时任务与设置</button>
+            </nav>
+        </header>
+
+        <main class="container">
+            <h1 class="sr-only">Microsoft Rewards 自动化管理面板</h1>
+
+            <div class="banner" id="auth-challenge-banner" hidden>
+                <div class="banner-body">
+                    <strong>需要 Microsoft Authenticator 验证</strong>
+                    <p id="auth-challenge-text">请在手机端选择匹配数字。</p>
+                </div>
+                <span class="challenge-number" id="auth-challenge-number">--</span>
+            </div>
+
+            <div class="banner banner-warn" id="prompt-banner" hidden>
+                <div class="banner-body">
+                    <strong>登录流程正在等待验证码或确认信息</strong>
+                    <p id="prompt-banner-text"></p>
+                </div>
+                <button type="button" class="btn btn-primary" id="btn-open-prompt">立即输入</button>
+            </div>
+
+            <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+            <!-- Tab 1: Overview -->
+            <section class="tab-panel" id="panel-overview">
+                <div class="kpi-grid">
+                    <article class="kpi-card">
+                        <h2>运行状态</h2>
+                        <p class="kpi-value" id="kpi-state">idle</p>
+                        <p class="kpi-meta" id="kpi-run-meta">暂无活动任务</p>
+                    </article>
+                    <article class="kpi-card">
+                        <h2>配置账号</h2>
+                        <p class="kpi-value" id="kpi-accounts">0</p>
+                        <p class="kpi-meta" id="kpi-sessions-meta">已保存会话: 0</p>
+                    </article>
+                    <article class="kpi-card">
+                        <h2>本次 / 累计积分</h2>
+                        <p class="kpi-value" id="kpi-points">--</p>
+                        <p class="kpi-meta" id="kpi-balance-meta">当前余额: --</p>
+                    </article>
+                    <article class="kpi-card">
+                        <h2>每日定时签到</h2>
+                        <p class="kpi-value" id="kpi-schedule">未开启</p>
+                        <p class="kpi-meta" id="kpi-schedule-meta">点击“定时任务与设置”配置</p>
+                    </article>
+                </div>
+
+                <div class="two-col">
+                    <section class="card">
+                        <div class="card-header">
+                            <h2>实时积分与账号状态</h2>
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-overview">刷新</button>
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>账号</th>
+                                        <th>状态</th>
+                                        <th>余额</th>
+                                        <th>本次获取</th>
+                                        <th>会话 (桌面/移动)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="overview-accounts-body">
+                                    <tr>
+                                        <td colspan="5" class="muted">暂无账号数据</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header">
+                            <h2>最近执行历史</h2>
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>时间</th>
+                                        <th>类型</th>
+                                        <th>结果</th>
+                                        <th>获取积分</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-body">
+                                    <tr>
+                                        <td colspan="4" class="muted">暂无执行记录</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <section class="card">
+                    <div class="card-header">
+                        <h2>实时运行日志</h2>
+                        <div class="inline-controls">
+                            <label class="inline-label" for="log-level-filter">级别</label>
+                            <select id="log-level-filter">
+                                <option value="all">全部</option>
+                                <option value="info">Info+</option>
+                                <option value="warn">Warn+</option>
+                                <option value="error">Error</option>
+                            </select>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="log-autoscroll" checked />
+                                自动滚动
+                            </label>
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-logs">清屏</button>
+                        </div>
+                    </div>
+                    <pre
+                        class="log-box"
+                        id="log-box"
+                        role="region"
+                        aria-label="实时日志输出"
+                        tabindex="0"
+                    ><code>等待日志…</code></pre>
+                </section>
+            </section>
+
+            <!-- Tab 2: Accounts & Login -->
+            <section class="tab-panel" id="panel-accounts" hidden>
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>账号管理与网页登录</h2>
+                            <p class="card-desc">
+                                账号凭据保存在持久化 <code>config/accounts.env</code>（同步更新本地
+                                <code>.env</code>）；登录后的 Cookie 与指纹保存在 <code>sessions/sessions.db</code>。
+                            </p>
+                        </div>
+                        <div class="inline-controls">
+                            <button type="button" class="btn btn-primary" id="btn-add-account">+ 添加账号</button>
+                            <button type="button" class="btn btn-ghost" id="btn-regen-all">全部账号登录</button>
+                        </div>
+                    </div>
+
+                    <div class="account-list" id="account-cards">
+                        <p class="muted">正在加载账号列表…</p>
+                    </div>
+                </section>
+            </section>
+
+            <!-- Tab 3: Schedule & Settings -->
+            <section class="tab-panel" id="panel-schedule" hidden>
+                <div class="two-col">
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>每日定时签到配置</h2>
+                                <p class="card-desc" id="schedule-backend-desc">
+                                    支持 Docker Cron 与内置定时调度器，配置持久化在 <code>config/schedule.json</code>。
+                                </p>
+                            </div>
+                        </div>
+
+                        <form id="schedule-form" class="form-stack">
+                            <label class="switch-row">
+                                <input type="checkbox" id="sched-enabled" />
+                                <span>启用每天自动定时签到</span>
+                            </label>
+
+                            <div class="form-grid-2">
+                                <div class="field">
+                                    <label for="sched-time">每日触发时间（快捷选择）</label>
+                                    <input type="time" id="sched-time" value="08:00" />
+                                </div>
+                                <div class="field">
+                                    <label for="sched-cron">Cron 表达式（分 时 日 月 周）</label>
+                                    <input
+                                        type="text"
+                                        id="sched-cron"
+                                        value="0 8 * * *"
+                                        required
+                                        placeholder="0 8 * * *"
+                                    />
+                                </div>
+                            </div>
+
+                            <div class="preset-row" aria-label="常用时间预设">
+                                <span class="muted">快捷预设：</span>
+                                <button type="button" class="btn btn-ghost btn-xs" data-cron="0 7 * * *">07:00</button>
+                                <button type="button" class="btn btn-ghost btn-xs" data-cron="0 8 * * *">08:00</button>
+                                <button type="button" class="btn btn-ghost btn-xs" data-cron="0 9 * * *">09:00</button>
+                                <button type="button" class="btn btn-ghost btn-xs" data-cron="30 12 * * *">
+                                    12:30
+                                </button>
+                                <button type="button" class="btn btn-ghost btn-xs" data-cron="0 20 * * *">20:00</button>
+                            </div>
+
+                            <label class="switch-row">
+                                <input type="checkbox" id="sched-skip-running" checked />
+                                <span>若当前已有任务在运行，则跳过本次调度（推荐）</span>
+                            </label>
+
+                            <div class="field">
+                                <span class="field-label">排除以下账号（不参与自动定时签到）</span>
+                                <div class="checkbox-group" id="sched-excluded-list">
+                                    <span class="muted">暂无账号</span>
+                                </div>
+                            </div>
+
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary" id="btn-save-schedule">
+                                    保存定时配置
+                                </button>
+                                <span class="muted" id="sched-meta-text"></span>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>签到与运行参数配置</h2>
+                                <p class="card-desc">修改 <code>config/config.json</code>，将在下次签到任务生效。</p>
+                            </div>
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-sync-config">补全默认项</button>
+                        </div>
+
+                        <form id="config-form" class="form-stack">
+                            <div class="form-grid-2">
+                                <div class="field">
+                                    <label for="cfg-rewards-mode">任务执行模式</label>
+                                    <select id="cfg-rewards-mode">
+                                        <option value="api">API 模式（轻量省内存）</option>
+                                        <option value="browser">Browser 模式（模拟真人点击）</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="cfg-clusters">并发数 (clusters)</label>
+                                    <input type="number" id="cfg-clusters" min="1" max="16" value="1" />
+                                </div>
+                            </div>
+
+                            <div class="checkbox-grid">
+                                <label class="switch-row">
+                                    <input type="checkbox" id="cfg-worker-checkin" checked />
+                                    <span>Bing App 每日签到</span>
+                                </label>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="cfg-worker-dailyset" checked />
+                                    <span>Daily Set 每日任务</span>
+                                </label>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="cfg-worker-promotions" checked />
+                                    <span>更多活动任务</span>
+                                </label>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="cfg-worker-read" checked />
+                                    <span>Read to Earn 阅读赚分</span>
+                                </label>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="cfg-worker-desktop" checked />
+                                    <span>桌面端搜索积分</span>
+                                </label>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="cfg-worker-mobile" checked />
+                                    <span>移动端搜索积分</span>
+                                </label>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="cfg-streak-protect" checked />
+                                    <span>自动开启连胜保护</span>
+                                </label>
+                                <label class="switch-row">
+                                    <input type="checkbox" id="cfg-headless" checked />
+                                    <span>无头模式 (headless)</span>
+                                </label>
+                            </div>
+
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary" id="btn-save-config">保存运行配置</button>
+                                <span class="muted" id="cfg-meta-text"></span>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+            </section>
+        </main>
+
+        <!-- Dialog: API Token Auth -->
+        <dialog id="dialog-token" aria-labelledby="dialog-token-title" closedby="any">
+            <div class="dialog-header">
+                <h1 id="dialog-token-title">连接认证 (API Token)</h1>
+                <button type="button" class="btn-icon" command="close" commandfor="dialog-token" aria-label="关闭">
+                    ✕
+                </button>
+            </div>
+            <form id="token-form" class="form-stack">
+                <p class="muted">
+                    当前服务开启了访问保护。请输入 <code>.env</code> 中配置的 <code>API_TOKEN</code>（Docker
+                    自动生成的令牌可在 <code>config/.api_token</code> 或容器日志中查看）。
+                </p>
+                <div class="field">
+                    <label for="token-input">API Token</label>
+                    <input
+                        type="password"
+                        id="token-input"
+                        autocomplete="current-password"
+                        required
+                        placeholder="输入 API_TOKEN"
+                    />
+                </div>
+                <p class="form-error" id="token-error" hidden></p>
+                <div class="dialog-actions">
+                    <button type="button" class="btn btn-ghost" id="btn-clear-token">清除本地令牌</button>
+                    <button type="submit" class="btn btn-primary" autofocus>验证并连接</button>
+                </div>
+            </form>
+        </dialog>
+
+        <!-- Dialog: Add / Edit Account -->
+        <dialog id="dialog-account" aria-labelledby="dialog-account-title" closedby="any">
+            <div class="dialog-header">
+                <h1 id="dialog-account-title">添加 / 编辑微软账号</h1>
+                <button type="button" class="btn-icon" command="close" commandfor="dialog-account" aria-label="关闭">
+                    ✕
+                </button>
+            </div>
+            <form id="account-form" class="form-stack">
+                <input type="hidden" id="acct-index" value="" />
+                <div class="field">
+                    <label for="acct-email">微软邮箱 *</label>
+                    <input
+                        type="email"
+                        id="acct-email"
+                        inputmode="email"
+                        autocomplete="email"
+                        required
+                        placeholder="user@outlook.com"
+                    />
+                </div>
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label for="acct-password">密码（无密码/Authenticator 可留空）</label>
+                        <input
+                            type="password"
+                            id="acct-password"
+                            autocomplete="current-password"
+                            placeholder="留空表示不修改或无密码"
+                        />
+                    </div>
+                    <div class="field">
+                        <label for="acct-totp">TOTP 二步验证密钥（可选）</label>
+                        <input
+                            type="text"
+                            id="acct-totp"
+                            autocomplete="one-time-code"
+                            placeholder="Base32 密钥，用于自动算码"
+                        />
+                    </div>
+                </div>
+                <div class="form-grid-3">
+                    <div class="field">
+                        <label for="acct-recovery">辅助邮箱（可选）</label>
+                        <input type="email" id="acct-recovery" inputmode="email" placeholder="recovery@example.com" />
+                    </div>
+                    <div class="field">
+                        <label for="acct-geo">地区 (GEO_LOCALE)</label>
+                        <input type="text" id="acct-geo" value="auto" placeholder="auto / CN / US" />
+                    </div>
+                    <div class="field">
+                        <label for="acct-lang">语言 (LANG_CODE)</label>
+                        <input type="text" id="acct-lang" value="zh-CN" placeholder="zh-CN / en" />
+                    </div>
+                </div>
+
+                <details class="nested-details">
+                    <summary>代理与指纹高级选项</summary>
+                    <div class="form-stack">
+                        <div class="form-grid-2">
+                            <div class="field">
+                                <label for="acct-proxy-url">代理地址 (URL)</label>
+                                <input type="text" id="acct-proxy-url" placeholder="http://127.0.0.1 或 socks5://..." />
+                            </div>
+                            <div class="field">
+                                <label for="acct-proxy-port">代理端口</label>
+                                <input type="number" id="acct-proxy-port" min="0" max="65535" value="0" />
+                            </div>
+                        </div>
+                        <div class="form-grid-2">
+                            <div class="field">
+                                <label for="acct-proxy-user">代理用户名（可选）</label>
+                                <input type="text" id="acct-proxy-user" />
+                            </div>
+                            <div class="field">
+                                <label for="acct-proxy-pass">代理密码（可选）</label>
+                                <input type="password" id="acct-proxy-pass" />
+                            </div>
+                        </div>
+                        <label class="switch-row">
+                            <input type="checkbox" id="acct-proxy-http" />
+                            <span>HTTP 请求也走代理 (PROXY_HTTP)</span>
+                        </label>
+                    </div>
+                </details>
+
+                <label class="switch-row" id="acct-login-after-save-wrap">
+                    <input type="checkbox" id="acct-login-after-save" checked />
+                    <span>保存后立即触发网页无头登录并生成 Session</span>
+                </label>
+
+                <p class="form-error" id="account-form-error" hidden></p>
+                <div class="dialog-actions">
+                    <button type="button" class="btn btn-ghost" command="close" commandfor="dialog-account">
+                        取消
+                    </button>
+                    <button type="submit" class="btn btn-primary" autofocus>保存用户信息</button>
+                </div>
+            </form>
+        </dialog>
+
+        <!-- Dialog: Import Cookies -->
+        <dialog id="dialog-import-cookies" aria-labelledby="dialog-import-title" closedby="any">
+            <div class="dialog-header">
+                <h1 id="dialog-import-title">导入浏览器 Cookie 会话</h1>
+                <button
+                    type="button"
+                    class="btn-icon"
+                    command="close"
+                    commandfor="dialog-import-cookies"
+                    aria-label="关闭"
+                >
+                    ✕
+                </button>
+            </div>
+            <form id="import-cookies-form" class="form-stack">
+                <input type="hidden" id="import-email" />
+                <p class="muted">
+                    如果服务器 IP 触发了图形验证码导致无头登录失败，可在本地浏览器登录 <code>rewards.bing.com</code> 和
+                    <code>bing.com</code> 后，用扩展（如 Cookie-Editor）导出 JSON 粘贴到此处，直接写入
+                    <code>sessions/sessions.db</code>。
+                </p>
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label for="import-email-display">目标账号</label>
+                        <input type="text" id="import-email-display" readonly />
+                    </div>
+                    <div class="field">
+                        <label for="import-platform">平台类型</label>
+                        <select id="import-platform">
+                            <option value="desktop">桌面端 (desktop)</option>
+                            <option value="mobile">移动端 (mobile)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="import-cookies-json">Cookies JSON（数组或 Playwright storageState）</label>
+                    <textarea
+                        id="import-cookies-json"
+                        rows="7"
+                        required
+                        placeholder='[{"name":"...","value":"...","domain":".bing.com","path":"/"}]'
+                    ></textarea>
+                </div>
+                <p class="form-error" id="import-cookies-error" hidden></p>
+                <div class="dialog-actions">
+                    <button type="button" class="btn btn-ghost" command="close" commandfor="dialog-import-cookies">
+                        取消
+                    </button>
+                    <button type="submit" class="btn btn-primary" autofocus>导入并保存会话</button>
+                </div>
+            </form>
+        </dialog>
+
+        <!-- Dialog: Interactive Login Prompt (Email Code / TOTP / Recovery Email) -->
+        <dialog id="dialog-prompt" aria-labelledby="dialog-prompt-title">
+            <div class="dialog-header">
+                <h1 id="dialog-prompt-title">登录交互验证</h1>
+                <button type="button" class="btn-icon" command="close" commandfor="dialog-prompt" aria-label="关闭">
+                    ✕
+                </button>
+            </div>
+            <form id="prompt-form" class="form-stack">
+                <input type="hidden" id="prompt-id" />
+                <p id="prompt-question">请输入验证码：</p>
+                <div class="field">
+                    <label for="prompt-value">验证码 / 确认信息</label>
+                    <input
+                        type="text"
+                        id="prompt-value"
+                        autocomplete="one-time-code"
+                        required
+                        placeholder="输入收到的 6 位验证码或确认邮箱"
+                    />
+                </div>
+                <p class="form-error" id="prompt-error" hidden></p>
+                <div class="dialog-actions">
+                    <button type="button" class="btn btn-ghost" command="close" commandfor="dialog-prompt">稍后</button>
+                    <button type="submit" class="btn btn-primary" autofocus>提交验证</button>
+                </div>
+            </form>
+        </dialog>
+
+        <script type="module" src="/ui/app.js"></script>
+    </body>
+</html>

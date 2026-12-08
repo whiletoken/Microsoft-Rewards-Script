@@ -68,6 +68,26 @@ export function createRunRoutes({ pm, allowEnvOverrides, shutdown }) {
             }
         }
 
+        // submit interactive login prompt input
+        if (method === 'POST' && pathname === '/input') {
+            const body = await readJsonObject(req)
+            rejectUnknownFields(body, ['id', 'value'])
+            if (typeof body.value !== 'string' || !body.value.trim()) {
+                return sendJson(res, 400, { error: '`value` must be a non-empty string.', code: 'BAD_REQUEST' })
+            }
+            if (body.id !== undefined && typeof body.id !== 'string') {
+                return sendJson(res, 400, { error: '`id` must be a string when provided.', code: 'BAD_REQUEST' })
+            }
+            try {
+                return sendJson(res, 200, pm.submitPromptInput({ id: body.id, value: body.value.trim() }))
+            } catch (err) {
+                if (['NOT_RUNNING', 'NO_PENDING_PROMPT', 'PROMPT_EXPIRED'].includes(err.code)) {
+                    return sendJson(res, 409, { error: err.message, code: err.code })
+                }
+                return sendJson(res, 500, { error: err.message })
+            }
+        }
+
         // stop api
         if (method === 'POST' && pathname === '/shutdown') {
             const body = await readJsonObject(req)

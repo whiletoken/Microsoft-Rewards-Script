@@ -62,6 +62,8 @@ export class ProcessManager extends EventEmitter {
         this.lastExit = null
         this.currentArgs = args
         this.currentCommand = command
+        this.pendingPrompt = null
+        this.authChallenge = null
 
         this.runState = createRunState()
         this.logBuffer = []
@@ -146,9 +148,13 @@ export class ProcessManager extends EventEmitter {
         this.lastExit = null
         this.currentArgs = args
         this.currentCommand = command
+        this.pendingPrompt = null
+        this.authChallenge = null
         this._stdoutBuf = ''
         this._stderrBuf = ''
         this._finalized = false
+        this.pendingPrompt = null
+        this.authChallenge = null
         this._decoders = { stdout: new StringDecoder('utf8'), stderr: new StringDecoder('utf8') }
 
         this._controllerLog(
@@ -182,6 +188,29 @@ export class ProcessManager extends EventEmitter {
         })
         child.stderr?.on('data', d => {
             if (isCurrent()) this._ingest('stderr', d)
+        })
+
+        child.on('message', msg => {
+            if (!isCurrent() || !msg || typeof msg !== 'object') return
+            if ('__prompt' in msg && msg.__prompt && typeof msg.__prompt === 'object') {
+                const req = /** @type {{ id?: unknown, question?: unknown, timeoutSeconds?: unknown }} */ (msg.__prompt)
+                if (typeof req.id === 'string' && typeof req.question === 'string') {
+                    const timeoutSec =
+                        typeof req.timeoutSeconds === 'number' && Number.isFinite(req.timeoutSeconds)
+                            ? req.timeoutSeconds
+                            : 60
+                    this.pendingPrompt = {
+                        id: req.id,
+                        question: req.question,
+                        timeoutSeconds: timeoutSec,
+                        requestedAt: new Date().toISOString(),
+                        expiresAt: new Date(Date.now() + timeoutSec * 1000).toISOString()
+                    }
+                    this._controllerLog('info', `Interactive login input requested: ${req.question}`)
+                    this.emit('prompt', this.pendingPrompt)
+                    this._emitStatus('prompt')
+                }
+            }
         })
 
         child.once('spawn', () => {
@@ -286,6 +315,8 @@ export class ProcessManager extends EventEmitter {
             operation: this.state === 'idle' ? (this.lastExit?.operation ?? null) : this.runState.operation,
             command: `${this.currentCommand} ${this.currentArgs.join(' ')}`.trim(),
             lastExit: this.lastExit,
+            pendingPrompt: this.pendingPrompt,
+            authChallenge: this.authChallenge,
             logCount: this.logBuffer.length,
             logBufferSize: this.logBufferSize,
             latestLogId: this.logSeq,
@@ -376,6 +407,32 @@ export class ProcessManager extends EventEmitter {
 
     note(level, message) {
         this._controllerLog(level, message)
+    }
+
+    /** @param {{ id?: string, value: string }} input */
+    submitPromptInput({ id, value }) {
+        if (this.state === 'idle' || !this.child || !this.child.connected) {
+            throw Object.assign(new Error('No active run or login session is awaiting input.'), {
+                code: 'NOT_RUNNING'
+            })
+        }
+        if (!this.pendingPrompt) {
+            throw Object.assign(new Error('No interactive prompt is currently pending.'), {
+                code: 'NO_PENDING_PROMPT'
+            })
+        }
+        if (id && id !== this.pendingPrompt.id) {
+            throw Object.assign(new Error('The requested prompt has already expired or changed.'), {
+                code: 'PROMPT_EXPIRED'
+            })
+        }
+        const promptId = this.pendingPrompt.id
+        this.child.send({ __promptResponse: { id: promptId, value } })
+        this.pendingPrompt = null
+        this._controllerLog('info', 'Submitted interactive login input via Control API.')
+        this.emit('prompt', null)
+        this._emitStatus('prompt-resolved')
+        return { accepted: true, id: promptId }
     }
 
     dockerLog(line) {
@@ -499,6 +556,23 @@ export class ProcessManager extends EventEmitter {
         const entry = parseLogLine(rawLine, source)
         this._appendLog(entry)
         if (entry.runId && entry.runId !== this.runId) return
+        if (entry.title === 'LOGIN-PASSWORDLESS') {
+            const match = /select number:\s*(\d+)/i.exec(entry.message ?? '')
+            if (match) {
+                this.authChallenge = {
+                    type: 'authenticator-number',
+                    number: match[1],
+                    message: entry.message,
+                    at: entry.ts ?? new Date().toISOString()
+                }
+                this._emitStatus('auth-challenge')
+            }
+        } else if (entry.title === 'LOGIN' && /Successfully logged in|Saved .* session/i.test(entry.message ?? '')) {
+            if (this.authChallenge) {
+                this.authChallenge = null
+                this._emitStatus('auth-challenge-cleared')
+            }
+        }
         if (
             entry.level === 'error' &&
             ['MAIN-ERROR', 'UNCAUGHT-EXCEPTION', 'UNHANDLED-REJECTION', 'CLUSTER-WORKER-ERROR'].includes(entry.title)
@@ -668,6 +742,8 @@ export class ProcessManager extends EventEmitter {
 
         this.child = null
         this.pid = null
+        this.pendingPrompt = null
+        this.authChallenge = null
         this.state = 'idle'
 
         try {

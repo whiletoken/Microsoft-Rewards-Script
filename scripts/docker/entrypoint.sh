@@ -54,6 +54,19 @@ fi
 if [ "${API_MODE:-false}" = "true" ]; then
     : "${API_HOST:=0.0.0.0}"
     export API_HOST
+    if [ -z "${API_TOKEN:-}" ]; then
+        TOKEN_FILE="$SCRIPT_DIR/config/.api_token"
+        if [ -f "$TOKEN_FILE" ] && [ -s "$TOKEN_FILE" ]; then
+            API_TOKEN=$(tr -d '[:space:]' < "$TOKEN_FILE")
+        else
+            API_TOKEN=$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")
+            umask 077
+            printf '%s\n' "$API_TOKEN" > "$TOKEN_FILE"
+            chmod 600 "$TOKEN_FILE"
+        fi
+        export API_TOKEN
+        docker_log entrypoint warn "[entrypoint] API_TOKEN was unset; using generated token from config/.api_token: $API_TOKEN"
+    fi
     docker_log_command entrypoint info node dist/control-api/apply-schedule.js
 else
     if [ -z "${CRON_SCHEDULE:-}" ]; then

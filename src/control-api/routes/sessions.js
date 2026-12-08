@@ -1,7 +1,7 @@
-import { listStoredSessions, deleteStoredSessions } from '../sessionStore.js'
+import { listStoredSessions, deleteStoredSessions, importStoredSession } from '../sessionStore.js'
 import { loadConfigSafe } from '../lib.js'
 import { sendJson, requestError, containsControlCharacters, readJsonObject, rejectUnknownFields } from '../http.js'
-import { resolveAccountSelection } from '../accounts.js'
+import { loadAccounts, resolveAccountSelection } from '../accounts.js'
 import { resolveSessionOptions } from '../../session/SessionGeneration.js'
 
 export function createSessionRoutes({ projectRoot, pm, allowEnvOverrides = false }) {
@@ -45,6 +45,40 @@ export function createSessionRoutes({ projectRoot, pm, allowEnvOverrides = false
                     throw requestError(error.message, error.code, 503)
                 throw error
             }
+        }
+
+        if (method === 'POST' && pathname === '/sessions/import') {
+            if (pm.getStatus().state !== 'idle') {
+                return sendJson(res, 409, {
+                    error: 'Cannot import sessions while a bot run is active. Stop the run first.',
+                    code: 'RUN_ACTIVE'
+                })
+            }
+            const body = await readJsonObject(req)
+            rejectUnknownFields(body, ['email', 'platform', 'cookies'])
+            const email = typeof body.email === 'string' ? body.email.trim() : ''
+            if (!email || !email.includes('@') || containsControlCharacters(email)) {
+                throw requestError('A valid `email` is required.')
+            }
+            const platform = typeof body.platform === 'string' ? body.platform.trim().toLowerCase() : 'desktop'
+            if (platform !== 'desktop' && platform !== 'mobile') {
+                throw requestError('`platform` must be "desktop" or "mobile".')
+            }
+            const account = loadAccounts().find(a => a.email.toLowerCase() === email.toLowerCase())
+            if (!account) {
+                throw requestError(
+                    `Account ${email} is not configured. Add the account first.`,
+                    'ACCOUNT_NOT_FOUND',
+                    404
+                )
+            }
+            const sessionPath = configuredSessionPath(projectRoot)
+            const result = await importStoredSession(projectRoot, sessionPath, account, platform, body.cookies)
+            pm.note(
+                'info',
+                `Imported ${result.cookieCount} ${result.platform} cookie(s) for ${result.email} via Web UI/API.`
+            )
+            return sendJson(res, 200, result)
         }
 
         // session list

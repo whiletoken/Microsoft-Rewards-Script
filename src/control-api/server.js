@@ -7,12 +7,14 @@ import chalk from 'chalk'
 import { ProcessManager } from './processManager.js'
 import { createAccessControl } from './access.js'
 import { createMonitoringRoutes } from './routes/monitoring.js'
+import { createAccountRoutes } from './routes/accounts.js'
 import { createSettingsRoutes } from './routes/settings.js'
 import { createSessionRoutes } from './routes/sessions.js'
 import { createDiagnosticRoutes } from './routes/diagnostics.js'
 import { createRunRoutes } from './routes/run.js'
 import { sendJson, sendRequestError, containsControlCharacters } from './http.js'
 import { createEventStream } from './eventStream.js'
+import { startBuiltinScheduler } from './scheduler.js'
 import { resolveRunCommand, resolveSessionCommand } from './runCommand.js'
 import {
     log,
@@ -31,26 +33,28 @@ const projectRoot = getProjectRoot(__dirname)
 
 loadEnvFile(projectRoot)
 
-const cliArgs = parseArgs(process.argv.slice(2), { boolean: ['help', 'h'] })
+const cliArgs = parseArgs(process.argv.slice(2), { boolean: ['help', 'h', 'write'] })
 
 function printHelp() {
     console.log(`
-Microsoft Rewards control API
+Microsoft Rewards control API & Web UI
 
 Usage:
   npm run api
-  npm run api -- [--host <address>] [--port <number>] [--token <token>]
+  npm run api -- [--host <address>] [--port <number>] [--token <token>] [--write]
 
 Options:
   --host        Listen address. Defaults to API_HOST or 127.0.0.1.
   --port        Listen port from 1 to 65535. Defaults to API_PORT or 3010.
   --token       One-time API token. API_TOKEN from .env takes precedence.
+  --write       Enable config, schedule, and account writes from Web UI/API.
   --help        Show this help.
 
 Examples:
   npm run api
+  npm run api -- --write
   npm run api -- --port 3010
-  npm run api -- --host 0.0.0.0 --port 3010 --token "YOUR_API_TOKEN"
+  npm run api -- --host 0.0.0.0 --port 3010 --token "YOUR_API_TOKEN" --write
 `)
 }
 
@@ -61,7 +65,7 @@ if (cliArgs.help || cliArgs.h) {
     process.exit(0)
 }
 
-const unknownOptions = findUnknownOptions(cliArgs, ['host', 'port', 'token', 'help', 'h'])
+const unknownOptions = findUnknownOptions(cliArgs, ['host', 'port', 'token', 'write', 'help', 'h'])
 if (unknownOptions.length) {
     failUsage(
         `Unknown option${unknownOptions.length === 1 ? '' : 's'}: ${unknownOptions.map(v => `--${v}`).join(', ')}`
@@ -111,8 +115,10 @@ const STOP_TIMEOUT_MS = integerSetting('API_STOP_TIMEOUT_MS', envStr('API_STOP_T
 const ALLOW_ENV_OVERRIDES = envBool('API_ALLOW_ENV_OVERRIDES', false)
 const REVEAL_ENABLED = envBool('API_ALLOW_CONFIG_REVEAL', false)
 const DEBUG_LOGS = envBool('CONFIG_DEBUG_LOGS', loadConfigSafe(projectRoot)?.data?.debugLogs === true)
-const ALLOW_CONFIG_WRITE = envBool('API_ALLOW_CONFIG_WRITE', false)
-const ALLOW_SCHEDULE_WRITE = envBool('API_ALLOW_SCHEDULE_WRITE', false)
+const WRITE_FLAG = cliArgs.write === true
+const ALLOW_CONFIG_WRITE = envBool('API_ALLOW_CONFIG_WRITE', WRITE_FLAG)
+const ALLOW_SCHEDULE_WRITE = envBool('API_ALLOW_SCHEDULE_WRITE', WRITE_FLAG)
+const ALLOW_ACCOUNT_WRITE = envBool('API_ALLOW_ACCOUNT_WRITE', ALLOW_CONFIG_WRITE || WRITE_FLAG)
 
 const RUN_HISTORY = integerSetting('API_RUN_HISTORY', envStr('API_RUN_HISTORY'), 20)
 const DIAG_DIR = envStr('API_DIAGNOSTICS_DIR') ?? path.join(projectRoot, 'diagnostics')
@@ -147,6 +153,7 @@ pm.on('log', entry => {
 })
 
 const handleEventStream = createEventStream(pm, LOG_BUFFER)
+const scheduler = startBuiltinScheduler({ projectRoot, pm })
 const authorize = createAccessControl({ token: TOKEN, corsOrigin: CORS_ORIGIN })
 const monitoring = createMonitoringRoutes({
     projectRoot,
@@ -158,23 +165,60 @@ const monitoring = createMonitoringRoutes({
     logBuffer: LOG_BUFFER,
     historySize: RUN_HISTORY
 })
+const accounts = createAccountRoutes({
+    projectRoot,
+    pm,
+    allowAccountWrite: ALLOW_ACCOUNT_WRITE
+})
 const settings = createSettingsRoutes({
     projectRoot,
     pm,
     revealEnabled: REVEAL_ENABLED,
     token: TOKEN,
     allowConfigWrite: ALLOW_CONFIG_WRITE,
-    allowScheduleWrite: ALLOW_SCHEDULE_WRITE
+    allowScheduleWrite: ALLOW_SCHEDULE_WRITE,
+    onScheduleUpdated: () => scheduler.refresh()
 })
 const sessions = createSessionRoutes({ projectRoot, pm, allowEnvOverrides: ALLOW_ENV_OVERRIDES })
 const diagnostics = createDiagnosticRoutes(DIAG_DIR)
 const runs = createRunRoutes({ pm, allowEnvOverrides: ALLOW_ENV_OVERRIDES, shutdown })
 const routes = [
+    { path: /^\/accounts(?:\/.*)?$/, handle: accounts },
     { path: /^\/(?:config(?:\/(?:diff|sync))?|schedule)$/, handle: settings },
     { path: /^\/sessions(?:\/.*)?$/, handle: sessions },
     { path: /^\/diagnostics(?:\/.*)?$/, handle: diagnostics },
-    { path: /^\/(?:start|stop|restart|shutdown)$/, handle: runs }
+    { path: /^\/(?:start|stop|restart|input|shutdown)$/, handle: runs }
 ]
+
+const PUBLIC_DIR = path.join(__dirname, 'public')
+const STATIC_ASSETS = new Map([
+    ['/ui', { file: 'index.html', type: 'text/html; charset=utf-8' }],
+    ['/ui/index.html', { file: 'index.html', type: 'text/html; charset=utf-8' }],
+    ['/ui/styles.css', { file: 'styles.css', type: 'text/css; charset=utf-8' }],
+    ['/ui/app.js', { file: 'app.js', type: 'text/javascript; charset=utf-8' }]
+])
+
+function tryServeWebUi(req, res, method, pathname) {
+    if (method !== 'GET' && method !== 'HEAD') return false
+    const wantsHtmlRoot =
+        pathname === '/' && typeof req.headers.accept === 'string' && req.headers.accept.includes('text/html')
+    const asset = wantsHtmlRoot ? STATIC_ASSETS.get('/ui') : STATIC_ASSETS.get(pathname)
+    if (!asset) return false
+    const fullPath = path.join(PUBLIC_DIR, asset.file)
+    if (!fs.existsSync(fullPath)) return false
+    res.writeHead(200, {
+        'Content-Type': asset.type,
+        'Cache-Control': 'no-cache'
+    })
+    if (method === 'HEAD') {
+        res.end()
+        return true
+    }
+    const stream = fs.createReadStream(fullPath)
+    stream.on('error', () => res.destroy())
+    stream.pipe(res)
+    return true
+}
 
 async function requestHandler(req, res) {
     let url
@@ -183,9 +227,10 @@ async function requestHandler(req, res) {
     } catch {
         return sendJson(res, 400, { error: 'Invalid request URL.', code: 'BAD_REQUEST' })
     }
-    if (!authorize(req, res, url)) return
     const pathname = url.pathname.replace(/\/+$/, '') || '/'
     const method = req.method ?? 'GET'
+    if (tryServeWebUi(req, res, method, pathname)) return
+    if (!authorize(req, res, url)) return
     if (method === 'GET' && pathname === '/events') return handleEventStream(req, res, url)
     const route = routes.find(route => route.path.test(pathname))
     return (route?.handle ?? monitoring)(req, res, url, method, pathname)
@@ -213,7 +258,7 @@ server.on('error', err => {
 })
 
 server.listen(PORT, HOST, () => {
-    log('INFO', `${pkgName} control API listening on http://${HOST}:${PORT} (headless - no UI)`)
+    log('INFO', `${pkgName} control API & Web UI listening on http://${HOST}:${PORT} (UI: /ui)`)
     log('INFO', `Launch command: ${command} ${args.join(' ')}`.trim())
     log(
         'INFO',
@@ -221,7 +266,7 @@ server.listen(PORT, HOST, () => {
     )
     log(
         'INFO',
-        `Live state: memory-only; completed summaries: config/run-history.json | config writes: ${ALLOW_CONFIG_WRITE ? 'on' : 'off'} | schedule writes: ${ALLOW_SCHEDULE_WRITE ? 'on' : 'off'} | session deletion: account-scoped`
+        `Live state: memory-only; completed summaries: config/run-history.json | config writes: ${ALLOW_CONFIG_WRITE ? 'on' : 'off'} | schedule writes: ${ALLOW_SCHEDULE_WRITE ? 'on' : 'off'} | account writes: ${ALLOW_ACCOUNT_WRITE ? 'on' : 'off'}`
     )
     if (!TOKEN) {
         log('WARN', 'No API_TOKEN set; configure a token to authenticate dashboard connections.')
@@ -242,6 +287,7 @@ let shuttingDown = false
 async function shutdown(signal, { force = false } = {}) {
     if (shuttingDown) return
     shuttingDown = true
+    scheduler.stop()
     pm.beginShutdown()
     log('INFO', `${signal} received - shutting down.`)
     server.close()

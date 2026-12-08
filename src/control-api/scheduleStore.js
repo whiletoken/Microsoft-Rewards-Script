@@ -172,11 +172,11 @@ export function writeSchedule(projectRoot, patch) {
     const tmp = `${file}.${process.pid}.tmp`
     fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 })
     try {
-        applyCrontab(next)
+        if (hasDockerCronBackend()) applyCrontab(next)
         try {
             fs.renameSync(tmp, file)
         } catch (error) {
-            applyCrontab(current)
+            if (hasDockerCronBackend()) applyCrontab(current)
             throw error
         }
     } finally {
@@ -188,6 +188,82 @@ export function writeSchedule(projectRoot, patch) {
 
 const CRON_FILE = '/tmp/microsoft-rewards-cron'
 const CRON_TEMPLATE = '/etc/cron.d/microsoft-rewards-cron.template'
+
+export function hasDockerCronBackend() {
+    return fs.existsSync(CRON_TEMPLATE)
+}
+
+/** @param {string} expr @param {number} value @param {number} min @param {number} max */
+function matchesCronField(expr, value, min, max, isDow = false) {
+    if (expr === '*') return true
+    for (const part of expr.split(',')) {
+        const [rawRange, stepPart] = part.split('/')
+        const rangePart = rawRange ?? '*'
+        const step = stepPart ? Number(stepPart) : 1
+        let lo = min
+        let hi = max
+        if (rangePart !== '*') {
+            if (rangePart.includes('-')) {
+                const [a, b] = rangePart.split('-')
+                lo = Number(a)
+                hi = Number(b)
+            } else {
+                lo = Number(rangePart)
+                hi = Number(rangePart)
+            }
+        }
+        const normalizedValue = isDow && value === 0 && hi === 7 && lo > 0 ? 7 : value
+        if (normalizedValue >= lo && normalizedValue <= hi && (normalizedValue - lo) % step === 0) {
+            return true
+        }
+    }
+    return false
+}
+
+/** @param {string} cron @param {Date} date @param {string} [timeZone] */
+export function matchesCronExpression(cron, date, timeZone) {
+    const parts = cron.trim().split(/\s+/)
+    const [pMin, pHour, pDom, pMonth, pDow] = parts
+    if (!pMin || !pHour || !pDom || !pMonth || !pDow || parts.length !== 5) return false
+
+    let minute = date.getMinutes()
+    let hour = date.getHours()
+    let dom = date.getDate()
+    let month = date.getMonth() + 1
+    let dow = date.getDay()
+
+    if (timeZone) {
+        try {
+            const formatter = new Intl.DateTimeFormat('en-US', {
+                timeZone,
+                year: 'numeric',
+                month: 'numeric',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: 'numeric',
+                weekday: 'short',
+                hour12: false
+            })
+            const map = Object.fromEntries(formatter.formatToParts(date).map(p => [p.type, p.value]))
+            minute = Number(map.minute)
+            hour = Number(map.hour) % 24
+            dom = Number(map.day)
+            month = Number(map.month)
+            const dowMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
+            dow = (map.weekday ? dowMap[map.weekday] : undefined) ?? dow
+        } catch {
+            // Fall back to local Date fields when TZ is invalid
+        }
+    }
+
+    return (
+        matchesCronField(pMin, minute, 0, 59) &&
+        matchesCronField(pHour, hour, 0, 23) &&
+        matchesCronField(pDom, dom, 1, 31) &&
+        matchesCronField(pMonth, month, 1, 12) &&
+        matchesCronField(pDow, dow, 0, 7, true)
+    )
+}
 
 export function applyCrontab({ enabled, cron }) {
     if (enabled && !isValidCron(cron)) {

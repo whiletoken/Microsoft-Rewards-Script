@@ -1,5 +1,4 @@
 import { readJsonObject, sendJson, rejectUnknownFields } from '../http.js'
-import fs from 'node:fs'
 import {
     validateConfig,
     deepMerge,
@@ -9,7 +8,7 @@ import {
     syncMissingDefaults,
     configRevision
 } from '../configEditor.js'
-import { readSchedule, writeSchedule } from '../scheduleStore.js'
+import { readSchedule, writeSchedule, hasDockerCronBackend } from '../scheduleStore.js'
 import { loadConfigSafe, redactSecrets } from '../lib.js'
 
 export function createSettingsRoutes({
@@ -18,7 +17,8 @@ export function createSettingsRoutes({
     revealEnabled: REVEAL_ENABLED,
     token: TOKEN,
     allowConfigWrite: ALLOW_CONFIG_WRITE,
-    allowScheduleWrite: ALLOW_SCHEDULE_WRITE
+    allowScheduleWrite: ALLOW_SCHEDULE_WRITE,
+    onScheduleUpdated
 }) {
     return async (req, res, url, method, pathname) => {
         if (method === 'GET' && pathname === '/config') {
@@ -75,12 +75,12 @@ export function createSettingsRoutes({
 
         if (method === 'GET' && pathname === '/schedule') {
             try {
-                const supported = fs.existsSync('/etc/cron.d/microsoft-rewards-cron.template')
+                const dockerCron = hasDockerCronBackend()
                 return sendJson(res, 200, {
                     ...readSchedule(projectRoot),
-                    supported,
-                    backend: supported ? 'docker-cron' : null,
-                    writable: ALLOW_SCHEDULE_WRITE && supported
+                    supported: true,
+                    backend: dockerCron ? 'docker-cron' : 'builtin-timer',
+                    writable: ALLOW_SCHEDULE_WRITE
                 })
             } catch (err) {
                 return sendJson(res, 500, { error: err.message, code: err.code })
@@ -96,6 +96,7 @@ export function createSettingsRoutes({
             const body = await readJsonObject(req)
             try {
                 const updated = writeSchedule(projectRoot, body)
+                onScheduleUpdated?.(updated)
                 pm.note(
                     'info',
                     `Schedule updated via API (${method}): ${updated.enabled ? `${updated.cron} (TZ ${updated.timezone})` : 'disabled'}.`

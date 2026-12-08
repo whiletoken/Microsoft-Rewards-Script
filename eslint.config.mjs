@@ -42,5 +42,14 @@ export default defineConfig(
         }
     },
 
+    {
+        files: ['src/control-api/public/**/*.js'],
+        languageOptions: {
+            globals: {
+                ...globals.browser
+            }
+        }
+    },
+
     prettier
 )

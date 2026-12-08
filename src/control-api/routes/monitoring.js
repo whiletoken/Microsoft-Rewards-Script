@@ -1,6 +1,5 @@
 import { readJsonObject, rejectUnknownFields, requestError, sendJson } from '../http.js'
 import { validateConfig, readConfig } from '../configEditor.js'
-import { loadAccounts, mergeAccountStats } from '../accounts.js'
 import { toHistoryRecord } from '../history.js'
 import { API_ENDPOINTS } from '../endpoints.js'
 
@@ -100,15 +99,6 @@ export function createMonitoringRoutes({ projectRoot, pm, name, version, token, 
             const limit = clampInt(url.searchParams.get('limit'), 1, historySize, historySize)
             const runs = pm.getHistory().slice(0, limit).map(toHistoryRecord)
             return sendJson(res, 200, { runs, count: runs.length, inMemoryOnly: false })
-        }
-
-        if (method === 'GET' && pathname === '/accounts') {
-            const accounts = mergeAccountStats(
-                loadAccounts(),
-                pm.getHistory().map(toHistoryRecord),
-                pm.getPoints().accounts
-            )
-            return sendJson(res, 200, { accounts, count: accounts.length })
         }
 
         return sendJson(res, 404, { error: 'Not found', path: pathname })
