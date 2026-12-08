@@ -223,6 +223,12 @@ body {
     overflow-x: auto;
 }
 
+.history-table-wrap {
+    max-block-size: 360px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
 table {
     inline-size: 100%;
     border-collapse: collapse;

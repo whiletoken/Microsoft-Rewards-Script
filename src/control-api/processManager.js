@@ -37,7 +37,7 @@ export class ProcessManager extends EventEmitter {
         cwd,
         stopTimeoutMs = 15000,
         logBufferSize = 2000,
-        historySize = 20,
+        historySize = 25,
         name = 'microsoft-rewards-script',
         version = '0.0.0'
     }) {

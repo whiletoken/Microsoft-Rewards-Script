@@ -222,10 +222,11 @@ function renderAccountsAndSessions() {
                 const desk = sess.desktop?.hasStorageState ? `桌面:${sess.desktop.cookieCount ?? 0}` : '桌面:未登录'
                 const mob = sess.mobile?.hasStorageState ? `移动:${sess.mobile.cookieCount ?? 0}` : '移动:未登录'
                 const tr = document.createElement('tr')
+                const balance = acc.currentBalance ?? acc.pointsProgress
                 const cells = [
                     acc.email,
                     acc.lastSuccess === true ? '成功' : acc.lastSuccess === false ? '失败/部分' : '未运行',
-                    acc.pointsProgress != null ? String(acc.pointsProgress) : '--',
+                    balance != null ? String(balance) : '--',
                     acc.lastCollected != null ? `+${acc.lastCollected}` : '--',
                     `${desk} / ${mob}`
                 ]
@@ -346,6 +347,22 @@ function renderPoints(points) {
         points.balance != null ? `最新余额: ${points.balance}` : `已统计账号: ${points.accountsSeen ?? 0}`
 }
 
+function resolveHistoryCollected(run) {
+    if (!run || run.operation === 'session-regeneration') return '--'
+    const direct = run.collected ?? run.totals?.collected ?? null
+    if (typeof direct === 'number' && Number.isFinite(direct)) {
+        return direct >= 0 ? `+${direct}` : String(direct)
+    }
+    const accounts = Array.isArray(run.accounts) ? run.accounts : []
+    const knownAccounts = accounts.filter(a => a && a.pointsKnown !== false && typeof a.collected === 'number')
+    if (knownAccounts.length > 0 && knownAccounts.length === accounts.length) {
+        const sum = knownAccounts.reduce((acc, a) => acc + a.collected, 0)
+        return sum >= 0 ? `+${sum}` : String(sum)
+    }
+    if (run.pointsKnown === false && accounts.length > 0) return '未知'
+    return '--'
+}
+
 function renderHistory(runs) {
     const tbody = el('history-body')
     if (!runs?.length) {
@@ -353,13 +370,13 @@ function renderHistory(runs) {
         return
     }
     tbody.replaceChildren(
-        ...runs.slice(0, 10).map(run => {
+        ...runs.slice(0, 25).map(run => {
             const tr = document.createElement('tr')
             const cells = [
                 formatTime(run.endedAt || run.startedAt),
                 run.operation === 'session-regeneration' ? '会话登录' : '签到任务',
-                run.exit?.status || '--',
-                run.totals?.collected != null ? `+${run.totals.collected}` : '--'
+                run.exit?.status || run.status || '--',
+                resolveHistoryCollected(run)
             ]
             for (const text of cells) {
                 const td = document.createElement('td')
@@ -420,7 +437,7 @@ async function loadAllData() {
         apiFetch('/accounts'),
         apiFetch('/sessions'),
         apiFetch('/points'),
-        apiFetch('/history?limit=10'),
+        apiFetch('/history?limit=25'),
         apiFetch('/schedule'),
         apiFetch('/logs?limit=200')
     ])

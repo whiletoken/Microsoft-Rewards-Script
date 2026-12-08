@@ -97,7 +97,7 @@ Set server options in `.env` or Compose and restart/recreate the server.
 | `API_TOKEN`                | Unset                                             | Shared token.                                                   |
 | `API_CORS_ORIGIN`          | `*` with token; otherwise `http://localhost:3000` | Allowed browser origin.                                         |
 | `API_LOG_BUFFER`           | `2000`                                            | Retained log entries.                                           |
-| `API_RUN_HISTORY`          | `20`                                              | Retained completed-run summaries.                               |
+| `API_RUN_HISTORY`          | `25`                                              | Retained completed-run summaries.                               |
 | `API_STOP_TIMEOUT_MS`      | `15000`                                           | Graceful-stop budget before forcing exit.                       |
 | `API_DIAGNOSTICS_DIR`      | Project `diagnostics/`                            | Diagnostic directory.                                           |
 | `API_ALLOW_CONFIG_WRITE`   | `false`                                           | Config writes and default sync.                                 |

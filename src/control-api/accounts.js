@@ -203,9 +203,17 @@ export function mergeAccountStats(accounts, runs, liveAccounts = []) {
 
         const { emailKey, ...safe } = a
         void emailKey
+        const liveMatch = liveAccounts.find(account => account.email.toLowerCase() === a.emailKey.toLowerCase())
+        const currentBalance =
+            (typeof liveMatch?.balance === 'number' && Number.isFinite(liveMatch.balance) ? liveMatch.balance : null) ??
+            latestPoints('currentBalance') ??
+            (typeof last?.currentBalance === 'number' && Number.isFinite(last.currentBalance)
+                ? last.currentBalance
+                : null)
         return {
             ...safe,
             level,
+            currentBalance,
             pointsProgress: latestPoints('pointsProgress'),
             pointsRemaining: latestPoints('pointsRemaining'),
             lifetimeEarn: latestPoints('lifetimeEarn'),
