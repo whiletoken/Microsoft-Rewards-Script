@@ -362,8 +362,12 @@ export function upsertAccount(projectRoot, body, targetIndex = null) {
         account: {
             index: nextSlot.index,
             email: nextSlot.email,
+            password: nextSlot.password,
+            totpSecret: nextSlot.totpSecret,
+            recoveryEmail: nextSlot.recoveryEmail,
             geoLocale: nextSlot.geoLocale,
             langCode: nextSlot.langCode,
+            proxy: nextSlot.proxy.url ? nextSlot.proxy : null,
             hasPassword: Boolean(nextSlot.password),
             hasTotp: Boolean(nextSlot.totpSecret),
             hasRecoveryEmail: Boolean(nextSlot.recoveryEmail),

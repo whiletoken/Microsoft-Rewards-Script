@@ -271,10 +271,14 @@ function renderAccountsAndSessions() {
                     span.textContent = text
                     pills.appendChild(span)
                 }
-                addPill(acc.hasPassword ? '密码已配置' : '无密码模式', acc.hasPassword ? 'pill-ok' : '')
-                if (acc.hasTotp) addPill('TOTP 自动验证', 'pill-ok')
-                if (acc.hasRecoveryEmail) addPill('辅助邮箱')
-                if (acc.proxy) addPill(`代理: ${acc.proxy.url}`)
+                addPill(acc.password ? `密码: ${acc.password}` : '无密码模式', acc.password ? 'pill-ok' : '')
+                if (acc.totpSecret) addPill(`TOTP: ${acc.totpSecret}`, 'pill-ok')
+                if (acc.recoveryEmail) addPill(`辅助邮箱: ${acc.recoveryEmail}`)
+                if (acc.proxy) {
+                    const portText = acc.proxy.port ? `:${acc.proxy.port}` : ''
+                    const authText = acc.proxy.username ? ` (${acc.proxy.username})` : ''
+                    addPill(`代理: ${acc.proxy.url}${portText}${authText}`)
+                }
                 addPill(
                     sess.desktop?.hasStorageState ? `桌面会话(${sess.desktop.cookieCount ?? 0} cookies)` : '桌面未登录',
                     sess.desktop?.hasStorageState ? 'pill-ok' : 'pill-warn'
@@ -535,18 +539,18 @@ function openAccountDialog(existing = null) {
     el('acct-index').value = existing ? String(existing.index) : ''
     el('dialog-account-title').textContent = existing ? `编辑账号 #${existing.index}` : '添加微软账号'
     el('acct-email').value = existing ? existing.email : ''
-    el('acct-password').value = ''
-    el('acct-password').placeholder = existing?.hasPassword ? '已设置密码（留空保持不变）' : '无密码模式可留空'
-    el('acct-totp').value = ''
-    el('acct-totp').placeholder = existing?.hasTotp ? '已设置 TOTP（留空保持不变）' : 'Base32 密钥（可选）'
-    el('acct-recovery').value = ''
-    el('acct-recovery').placeholder = existing?.hasRecoveryEmail ? '已设置（留空保持不变）' : 'recovery@example.com'
+    el('acct-password').value = existing?.password ?? ''
+    el('acct-password').placeholder = '可选，无密码模式可留空'
+    el('acct-totp').value = existing?.totpSecret ?? ''
+    el('acct-totp').placeholder = 'Base32 密钥（可选）'
+    el('acct-recovery').value = existing?.recoveryEmail ?? ''
+    el('acct-recovery').placeholder = 'recovery@example.com'
     el('acct-geo').value = existing?.geoLocale || 'auto'
     el('acct-lang').value = existing?.langCode || 'zh-CN'
     el('acct-proxy-url').value = existing?.proxy?.url || ''
     el('acct-proxy-port').value = existing?.proxy?.port || '0'
-    el('acct-proxy-user').value = ''
-    el('acct-proxy-pass').value = ''
+    el('acct-proxy-user').value = existing?.proxy?.username ?? ''
+    el('acct-proxy-pass').value = existing?.proxy?.password ?? ''
     el('acct-proxy-http').checked = Boolean(existing?.proxy?.proxyHttp)
     el('acct-login-after-save').checked = !existing
     dlg.showModal()
@@ -634,27 +638,21 @@ function bindEvents() {
 
         const body = {
             email: el('acct-email').value.trim(),
+            password,
+            totpSecret,
+            recoveryEmail,
             geoLocale: el('acct-geo').value.trim() || 'auto',
             langCode: el('acct-lang').value.trim() || 'en'
         }
-        if (password) body.password = password
-        else if (isEdit) body.keepPassword = true
-
-        if (totpSecret) body.totpSecret = totpSecret
-        else if (isEdit) body.keepTotpSecret = true
-
-        if (recoveryEmail) body.recoveryEmail = recoveryEmail
 
         if (proxyUrl) {
             body.proxy = {
                 url: proxyUrl,
                 port: Number(el('acct-proxy-port').value || 0),
                 username: el('acct-proxy-user').value.trim(),
+                password: el('acct-proxy-pass').value,
                 proxyHttp: el('acct-proxy-http').checked
             }
-            const proxyPass = el('acct-proxy-pass').value
-            if (proxyPass) body.proxy.password = proxyPass
-            else if (isEdit) body.proxy.keepPassword = true
         } else if (isEdit) {
             body.proxy = null
         }

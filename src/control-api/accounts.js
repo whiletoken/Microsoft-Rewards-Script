@@ -8,17 +8,6 @@ import {
 } from '../../scripts/lib/env.js'
 import { normalizeAccountLevel } from '../rewards/shared/parsers/NormalizeRewards.js'
 
-function sanitizeProxyUrl(value) {
-    try {
-        const url = new URL(value)
-        url.username = ''
-        url.password = ''
-        return url.toString().replace(/\/$/, '')
-    } catch {
-        return value.replace(/^(?:[^/@\s]+@|([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+@)/i, '$1')
-    }
-}
-
 export function loadAccounts(sourceEnv = process.env) {
     const accounts = []
 
@@ -27,15 +16,23 @@ export function loadAccounts(sourceEnv = process.env) {
         if (!email) continue
 
         const proxyUrl = envStrFrom(sourceEnv, `ACCOUNT_${i}_PROXY_URL`)
+        const password = envStrFrom(sourceEnv, `ACCOUNT_${i}_PASSWORD`) ?? ''
+        const totpSecret = envStrFrom(sourceEnv, `ACCOUNT_${i}_TOTP_SECRET`) ?? ''
+        const recoveryEmail = envStrFrom(sourceEnv, `ACCOUNT_${i}_RECOVERY_EMAIL`) ?? ''
+        const proxyUsername = envStrFrom(sourceEnv, `ACCOUNT_${i}_PROXY_USERNAME`) ?? ''
+        const proxyPassword = envStrFrom(sourceEnv, `ACCOUNT_${i}_PROXY_PASSWORD`) ?? ''
         accounts.push({
             index: i,
             email,
             emailKey: email, // internal history join key; removed before returning the response
             geoLocale: normalizeGeoLocale(envStrFrom(sourceEnv, `ACCOUNT_${i}_GEO_LOCALE`) ?? 'auto'),
             langCode: normalizeLanguageCode(envStrFrom(sourceEnv, `ACCOUNT_${i}_LANG_CODE`) ?? 'en'),
-            hasPassword: Boolean(envStrFrom(sourceEnv, `ACCOUNT_${i}_PASSWORD`)),
-            hasRecoveryEmail: Boolean(envStrFrom(sourceEnv, `ACCOUNT_${i}_RECOVERY_EMAIL`)),
-            hasTotp: Boolean(envStrFrom(sourceEnv, `ACCOUNT_${i}_TOTP_SECRET`)),
+            password,
+            totpSecret,
+            recoveryEmail,
+            hasPassword: Boolean(password),
+            hasRecoveryEmail: Boolean(recoveryEmail),
+            hasTotp: Boolean(totpSecret),
             saveFingerprint: {
                 mobile: envBool(`ACCOUNT_${i}_SAVE_FINGERPRINT_MOBILE`, true, sourceEnv),
                 desktop: envBool(`ACCOUNT_${i}_SAVE_FINGERPRINT_DESKTOP`, true, sourceEnv)
@@ -43,12 +40,11 @@ export function loadAccounts(sourceEnv = process.env) {
             proxy: proxyUrl
                 ? {
                       proxyHttp: envBool(`ACCOUNT_${i}_PROXY_HTTP`, false, sourceEnv),
-                      url: sanitizeProxyUrl(proxyUrl),
+                      url: proxyUrl,
                       port: envStrFrom(sourceEnv, `ACCOUNT_${i}_PROXY_PORT`) ?? null,
-                      hasCredentials: Boolean(
-                          envStrFrom(sourceEnv, `ACCOUNT_${i}_PROXY_USERNAME`) &&
-                          envStrFrom(sourceEnv, `ACCOUNT_${i}_PROXY_PASSWORD`)
-                      )
+                      username: proxyUsername,
+                      password: proxyPassword,
+                      hasCredentials: Boolean(proxyUsername && proxyPassword)
                   }
                 : null
         })
