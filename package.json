@@ -19,6 +19,7 @@
         "dev:api": "npm run build && node ./dist/control-api/server.js",
         "kill-chrome-win": "node ./scripts/main/killBrowser.js",
         "create-docker": "docker build -t microsoft-rewards-script-docker .",
+        "docker:deploy": "docker compose up -d --build --remove-orphans",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
         "format": "prettier --write .",
