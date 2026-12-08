@@ -60,9 +60,9 @@ export function createSessionRoutes({ projectRoot, pm, allowEnvOverrides = false
             if (!email || !email.includes('@') || containsControlCharacters(email)) {
                 throw requestError('A valid `email` is required.')
             }
-            const platform = typeof body.platform === 'string' ? body.platform.trim().toLowerCase() : 'desktop'
-            if (platform !== 'desktop' && platform !== 'mobile') {
-                throw requestError('`platform` must be "desktop" or "mobile".')
+            const platform = typeof body.platform === 'string' ? body.platform.trim().toLowerCase() : 'both'
+            if (platform !== 'desktop' && platform !== 'mobile' && platform !== 'both') {
+                throw requestError('`platform` must be "desktop", "mobile", or "both".')
             }
             const account = loadAccounts().find(a => a.email.toLowerCase() === email.toLowerCase())
             if (!account) {
@@ -73,12 +73,33 @@ export function createSessionRoutes({ projectRoot, pm, allowEnvOverrides = false
                 )
             }
             const sessionPath = configuredSessionPath(projectRoot)
-            const result = await importStoredSession(projectRoot, sessionPath, account, platform, body.cookies)
+            const platforms = platform === 'both' ? ['desktop', 'mobile'] : [platform]
+            const results = []
+            for (const targetPlatform of platforms) {
+                results.push(
+                    await importStoredSession(
+                        projectRoot,
+                        sessionPath,
+                        account,
+                        /** @type {'desktop' | 'mobile'} */ (targetPlatform),
+                        body.cookies
+                    )
+                )
+            }
+            const primary = results[0]
+            if (!primary) throw new Error('Cookie import produced no session result.')
             pm.note(
                 'info',
-                `Imported ${result.cookieCount} ${result.platform} cookie(s) for ${result.email} via Web UI/API.`
+                `Imported ${primary.cookieCount} cookie(s) (${platforms.join('+')}) for ${primary.email} via Web UI/API.`
             )
-            return sendJson(res, 200, result)
+            return sendJson(res, 200, {
+                imported: true,
+                email: primary.email,
+                platform,
+                platforms,
+                cookieCount: primary.cookieCount,
+                updatedAt: primary.updatedAt
+            })
         }
 
         // session list

@@ -93,19 +93,56 @@ function normalizeSameSite(value) {
     return 'Lax'
 }
 
+/** @param {string} text */
+function parseNetscapeCookies(text) {
+    const cookies = []
+    for (const rawLine of text.split(/\r?\n/)) {
+        const line = rawLine.trim()
+        if (!line || line.startsWith('#')) continue
+        const parts = rawLine.split('\t')
+        if (parts.length < 7) continue
+        const [domain = '', , cookiePath = '/', secureStr = '', expStr = '0', name = '', ...rest] = parts
+        const value = rest.join('\t').replace(/\r$/, '')
+        if (!domain.trim() || !name.trim()) continue
+        const expNum = Number(expStr)
+        cookies.push({
+            domain: domain.trim(),
+            path: cookiePath.trim() || '/',
+            secure: secureStr.trim().toUpperCase() === 'TRUE',
+            expires: Number.isFinite(expNum) && expNum > 0 ? expNum : -1,
+            name: name.trim(),
+            value,
+            httpOnly: false,
+            sameSite: 'Lax'
+        })
+    }
+    return cookies
+}
+
 /** @param {unknown} rawCookies */
 export function normalizeImportedCookies(rawCookies) {
-    const list = Array.isArray(rawCookies)
-        ? rawCookies
-        : rawCookies &&
-            typeof rawCookies === 'object' &&
-            Array.isArray(/** @type {{ cookies?: unknown }} */ (rawCookies).cookies)
-          ? /** @type {{ cookies: unknown[] }} */ (rawCookies).cookies
+    let source = rawCookies
+    if (typeof source === 'string') {
+        const trimmed = source.trim()
+        if (!trimmed) {
+            throw Object.assign(new Error('Cookies payload cannot be empty.'), { code: 'BAD_REQUEST' })
+        }
+        try {
+            source = JSON.parse(trimmed)
+        } catch {
+            source = parseNetscapeCookies(trimmed)
+        }
+    }
+
+    const list = Array.isArray(source)
+        ? source
+        : source && typeof source === 'object' && Array.isArray(/** @type {{ cookies?: unknown }} */ (source).cookies)
+          ? /** @type {{ cookies: unknown[] }} */ (source).cookies
           : null
 
-    if (!list) {
+    if (!list || !list.length) {
         throw Object.assign(
-            new Error('Cookies must be a JSON array or a storageState object with a `cookies` array.'),
+            new Error('Cookies must be a non-empty JSON array, storageState object, or Netscape cookies.txt text.'),
             {
                 code: 'BAD_REQUEST'
             }

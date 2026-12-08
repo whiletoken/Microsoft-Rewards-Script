@@ -559,6 +559,7 @@ function openAccountDialog(existing = null) {
 function openImportCookiesDialog(email) {
     el('import-email').value = email
     el('import-email-display').value = email
+    el('import-cookies-file').value = ''
     el('import-cookies-json').value = ''
     el('import-cookies-error').hidden = true
     el('dialog-import-cookies').showModal()
@@ -674,17 +675,33 @@ function bindEvents() {
         }
     })
 
+    el('import-cookies-file').addEventListener('change', async e => {
+        const input = e.target
+        const file = input.files?.[0]
+        if (!file) return
+        el('import-cookies-error').hidden = true
+        el('import-cookies-json').value = await file.text()
+    })
+
     el('import-cookies-form').addEventListener('submit', async e => {
         e.preventDefault()
         const errEl = el('import-cookies-error')
         errEl.hidden = true
-        let parsed
-        try {
-            parsed = JSON.parse(el('import-cookies-json').value)
-        } catch {
-            errEl.textContent = 'Cookies 不是有效的 JSON 格式。'
+        const rawText = el('import-cookies-json').value.trim()
+        if (!rawText) {
+            errEl.textContent = '请先粘贴 Cookies 内容。'
             errEl.hidden = false
             return
+        }
+        let payloadCookies = rawText
+        if (rawText.startsWith('[') || rawText.startsWith('{')) {
+            try {
+                payloadCookies = JSON.parse(rawText)
+            } catch {
+                errEl.textContent = 'JSON 格式无效，请检查粘贴是否完整。'
+                errEl.hidden = false
+                return
+            }
         }
         try {
             const { data } = await apiFetch('/sessions/import', {
@@ -692,11 +709,14 @@ function bindEvents() {
                 body: {
                     email: el('import-email').value,
                     platform: el('import-platform').value,
-                    cookies: parsed
+                    cookies: payloadCookies
                 }
             })
             el('dialog-import-cookies').close()
-            showToast(`已导入 ${data.cookieCount} 条 ${data.platform} Cookie 到 sessions.db`, 'success')
+            showToast(
+                `已导入 ${data.cookieCount} 条 Cookie (${(data.platforms || [data.platform]).join('+')}) 到 sessions.db`,
+                'success'
+            )
             await loadAllData()
         } catch (err) {
             errEl.textContent = err.message
