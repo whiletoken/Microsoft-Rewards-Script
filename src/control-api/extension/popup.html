@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="color-scheme" content="light dark" />
+        <title>Microsoft Rewards Cookie 同步</title>
+        <link rel="stylesheet" href="popup.css" />
+    </head>
+    <body>
+        <main class="popup">
+            <header class="header">
+                <h1>Cookie 获取与同步</h1>
+                <p id="cookie-summary" class="muted">正在检测当前浏览器中的微软/必应 Cookie…</p>
+            </header>
+
+            <section class="actions">
+                <button type="button" id="btn-copy" class="btn btn-secondary">仅复制全部 Cookie JSON</button>
+            </section>
+
+            <form id="sync-form" class="form">
+                <div class="field">
+                    <label for="server-url">Web UI 地址</label>
+                    <input type="url" id="server-url" required placeholder="http://你的服务器IP:3010" />
+                </div>
+                <div class="field">
+                    <label for="api-token">API Token（未设置可留空）</label>
+                    <input type="text" id="api-token" placeholder="填写 API_TOKEN" />
+                </div>
+                <div class="field">
+                    <label for="account-email">目标账号邮箱</label>
+                    <input type="email" id="account-email" required placeholder="user@outlook.com" />
+                </div>
+                <div class="field">
+                    <label for="platform">同步平台</label>
+                    <select id="platform">
+                        <option value="both" selected>双端同时导入 (desktop + mobile)</option>
+                        <option value="desktop">仅桌面端 (desktop)</option>
+                        <option value="mobile">仅移动端 (mobile)</option>
+                    </select>
+                </div>
+                <button type="submit" id="btn-sync" class="btn btn-primary">一键获取并同步到服务器</button>
+            </form>
+
+            <p id="status-msg" class="status" hidden></p>
+        </main>
+        <script type="module" src="popup.js"></script>
+    </body>
+</html>

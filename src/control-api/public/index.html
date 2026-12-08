@@ -464,11 +464,28 @@
             </div>
             <form id="import-cookies-form" class="form-stack">
                 <input type="hidden" id="import-email" />
+                <div class="extension-callout">
+                    <div>
+                        <strong>从当前浏览器一键获取（推荐）</strong>
+                        <p class="muted">
+                            网页因浏览器安全限制无法直接读取必应的 <code>HttpOnly</code> 登录
+                            Cookie。下载本项目的浏览器插件，解压后在 <code>chrome://extensions</code> 或
+                            <code>edge://extensions</code>
+                            开启开发者模式加载，即可一键读取并同步当前浏览器的全部微软/必应 Cookie：
+                        </p>
+                    </div>
+                    <a
+                        class="btn btn-primary btn-sm"
+                        href="/ui/cookie-extension.zip"
+                        download="mr-cookie-sync-extension.zip"
+                    >
+                        下载浏览器获取插件 (.zip)
+                    </a>
+                </div>
                 <p class="muted">
-                    在本地电脑浏览器登录 <code>rewards.bing.com</code> 与 <code>login.live.com</code> 后，使用扩展（如
-                    Cookie-Editor 导出 JSON，或 Get cookies.txt LOCALLY 导出
-                    cookies.txt）粘贴到此处，系统会自动过滤并写入 <code>sessions/sessions.db</code>（无需修改
-                    <code>config.json</code>）。
+                    或手动在本地电脑浏览器登录 <code>rewards.bing.com</code> 与
+                    <code>login.live.com</code> 后，用扩展导出 JSON / <code>cookies.txt</code> 写入
+                    <code>sessions/sessions.db</code>。
                 </p>
                 <div class="form-grid-2">
                     <div class="field">

@@ -51,5 +51,15 @@ export default defineConfig(
         }
     },
 
+    {
+        files: ['src/control-api/extension/**/*.js'],
+        languageOptions: {
+            globals: {
+                ...globals.browser,
+                ...globals.webextensions
+            }
+        }
+    },
+
     prettier
 )

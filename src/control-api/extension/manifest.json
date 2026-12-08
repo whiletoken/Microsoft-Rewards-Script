@@ -1,0 +1,20 @@
+{
+    "manifest_version": 3,
+    "name": "Microsoft Rewards Cookie Sync",
+    "version": "1.0.0",
+    "description": "从当前浏览器读取必应与微软账号 Cookie（含 HttpOnly），一键复制或同步至 Microsoft Rewards 控制台。",
+    "permissions": ["cookies", "storage"],
+    "host_permissions": [
+        "https://*.bing.com/*",
+        "https://*.live.com/*",
+        "https://*.microsoft.com/*",
+        "https://*.microsoftonline.com/*",
+        "https://*.msn.com/*",
+        "http://*/*",
+        "https://*/*"
+    ],
+    "action": {
+        "default_popup": "popup.html",
+        "default_title": "获取并同步当前浏览器 Cookie"
+    }
+}

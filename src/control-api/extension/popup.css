@@ -1,0 +1,128 @@
+:root {
+    color-scheme: light dark;
+    --bg: light-dark(#f6f8fc, #11161f);
+    --surface: light-dark(#ffffff, #19212e);
+    --border: light-dark(#d6deea, #2d3848);
+    --text: light-dark(#18202c, #e6edf3);
+    --muted: light-dark(#5b687c, #96a4b8);
+    --brand: light-dark(#165dff, #4d88ff);
+    --ok: light-dark(#128a49, #3fb950);
+    --err: light-dark(#c92a2a, #f85149);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    inline-size: 350px;
+    font-family:
+        system-ui,
+        -apple-system,
+        'Segoe UI',
+        'PingFang SC',
+        'Microsoft YaHei',
+        sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+}
+
+.popup {
+    padding: 14px;
+    display: grid;
+    gap: 12px;
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 15px;
+}
+
+.muted {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.form {
+    display: grid;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.field {
+    display: grid;
+    gap: 4px;
+}
+
+label {
+    font-weight: 600;
+    font-size: 12px;
+}
+
+input,
+select {
+    inline-size: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.btn {
+    inline-size: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-primary {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+}
+
+.btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+}
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.status {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    border: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.status[hidden] {
+    display: none;
+}
+
+.status[data-kind='ok'] {
+    border-color: var(--ok);
+    color: var(--ok);
+}
+
+.status[data-kind='err'] {
+    border-color: var(--err);
+    color: var(--err);
+}

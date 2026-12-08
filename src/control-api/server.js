@@ -15,6 +15,7 @@ import { createRunRoutes } from './routes/run.js'
 import { sendJson, sendRequestError, containsControlCharacters } from './http.js'
 import { createEventStream } from './eventStream.js'
 import { startBuiltinScheduler } from './scheduler.js'
+import { buildZipFromDirectory } from './zip.js'
 import { resolveRunCommand, resolveSessionCommand } from './runCommand.js'
 import {
     log,
@@ -191,6 +192,7 @@ const routes = [
 ]
 
 const PUBLIC_DIR = path.join(__dirname, 'public')
+const EXTENSION_DIR = path.join(__dirname, 'extension')
 const STATIC_ASSETS = new Map([
     ['/ui', { file: 'index.html', type: 'text/html; charset=utf-8' }],
     ['/ui/index.html', { file: 'index.html', type: 'text/html; charset=utf-8' }],
@@ -200,6 +202,17 @@ const STATIC_ASSETS = new Map([
 
 function tryServeWebUi(req, res, method, pathname) {
     if (method !== 'GET' && method !== 'HEAD') return false
+    if (pathname === '/ui/cookie-extension.zip' && fs.existsSync(EXTENSION_DIR)) {
+        const zip = buildZipFromDirectory(EXTENSION_DIR)
+        res.writeHead(200, {
+            'Content-Type': 'application/zip',
+            'Content-Disposition': 'attachment; filename="mr-cookie-sync-extension.zip"',
+            'Content-Length': String(zip.length),
+            'Cache-Control': 'no-cache'
+        })
+        res.end(method === 'HEAD' ? undefined : zip)
+        return true
+    }
     const wantsHtmlRoot =
         pathname === '/' && typeof req.headers.accept === 'string' && req.headers.accept.includes('text/html')
     const asset = wantsHtmlRoot ? STATIC_ASSETS.get('/ui') : STATIC_ASSETS.get(pathname)
